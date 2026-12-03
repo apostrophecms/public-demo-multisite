@@ -61,6 +61,7 @@ export default async function (site, { logger } = {}) {
 
       'price-card-widget': {},
       'logo-row-widget': {},
+      'testimonial-widget': {},
 
       // A page type for ordinary pages
       'default-page': {},

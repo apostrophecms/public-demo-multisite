@@ -92,7 +92,8 @@ const fullConfig = Object.assign({
   article: {},
   card: {},
   'price-card': {},
-  'logo-row': {}
+  'logo-row': {},
+  testimonial: {}
 }, basicConfig);
 
 const fullConfigExpandedGroups = {
@@ -120,7 +121,8 @@ const fullConfigExpandedGroups = {
       '@apostrophecms/rich-text': defaultRtConfig,
       article: {},
       'price-card': {},
-      'logo-row': {}
+      'logo-row': {},
+      testimonial: {}
     },
     columns: 3
   }
