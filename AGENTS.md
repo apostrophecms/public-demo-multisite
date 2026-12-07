@@ -241,6 +241,11 @@ https://apostrophecms.com/docs/guide/mcp-server.html.
   `node app @apostrophecms/harness:print-instructions --door=assistant --site=company1.localhost`
   and `node app @apostrophecms/harness:list-tools --door=assistant --site=company1.localhost`.
 
+## Skills
+
+- Before writing or reviewing AI guidance (`guidance`, `aiWhen`, `aiHow`), read `.agents/skills/apostrophe-ai-guidance/SKILL.md`.
+- Before branding the site, or changing Global Styles or widget styles, read `.agents/skills/apostrophe-branding/SKILL.md`.
+
 ## Version constraints
 
 `apostrophe` must be >= 4.31 for JSX support. Neither `@apostrophecms-pro/multisite` nor
