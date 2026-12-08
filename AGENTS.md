@@ -211,6 +211,36 @@ than throwing. Tracked in PRO-9899.
 Files that Vite does *not* process — anything dropped in `modules/*/public/`, such as the flag SVGs
 — are copied verbatim, so `apos.asset.url()` is correct for those.
 
+## AI assistant and MCP server
+
+Core's AI assistant (`@apostrophecms/assistant`) and MCP server (`@apostrophecms/mcp`) are both
+off by default. Both work through `@apostrophecms/harness`, which holds the content tools and the
+site's guidance for the model. Docs: https://apostrophecms.com/docs/guide/ai-assistant.html and
+https://apostrophecms.com/docs/guide/mcp-server.html.
+
+- **Turning the assistant on** takes a provider on `@apostrophecms/ai` (`providers`, key in the
+  environment, e.g. `APOS_ANTHROPIC_KEY`) and `enabled: true` on `@apostrophecms/assistant`, at
+  the top level of the module, not in `options`. Per site, that means options in
+  `sites/modules/@apostrophecms/ai/index.js` and a top-level `enabled: true` in
+  `sites/modules/@apostrophecms/assistant/index.js`. Without `enabled: true` the module isn't
+  loaded and `apos.aposAssistant` doesn't exist, so call it as `self.apos.aposAssistant?.addGate(...)`.
+  Without a provider the assistant stays off silently; `APOS_AI_MOCK=1` runs it with no key.
+- **Guidance is plain text, never an i18n key**, and a non-string value stops the boot:
+  - site-wide: the `guidance` option in `sites/modules/@apostrophecms/harness/index.js`;
+  - per page, piece or widget type: `aiWhen` (one line, when to use it), `aiHow` (rules, read on
+    demand), and `aiHowAssistant` / `aiHowMcp` for one door only, in the type's `options`;
+  - per field: `aiHow` on the field, which replaces its `help` for the model.
+- **Custom tools** are `self.apos.ai.addTool({...})` in a module's `init`. The tag `content` offers
+  a tool to both the assistant and MCP clients; tag it `assistant` or `mcp` instead for one. A
+  tool that changes content writes through `self.apos.aposHarness.writeDocuments(req, targets)`
+  so the change is a draft, checked, logged and revertable. Handlers check permissions themselves.
+  `self.apos.ai.removeTool(name)` removes a standard tool. Both must run in `init`.
+- **Approval gates** (`self.apos.aposAssistant.addGate(toolName, name, predicate)`) apply to the
+  assistant only.
+- **Check what the model gets** with the harness tasks, per site:
+  `node app @apostrophecms/harness:print-instructions --door=assistant --site=company1.localhost`
+  and `node app @apostrophecms/harness:list-tools --door=assistant --site=company1.localhost`.
+
 ## Version constraints
 
 `apostrophe` must be >= 4.31 for JSX support. Neither `@apostrophecms-pro/multisite` nor
