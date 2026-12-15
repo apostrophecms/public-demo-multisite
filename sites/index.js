@@ -79,14 +79,6 @@ export default async function (site, { logger } = {}) {
       // Import and export content
       '@apostrophecms/import-export': {},
 
-      // MCP clients show this title as the server's name. The default,
-      // the shortName, contains the site's _id in a multisite project
-      '@apostrophecms/mcp': {
-        options: {
-          title: site.title
-        }
-      },
-
       // uploadfs config for archived file access
       '@apostrophecms/uploadfs': {
         options: {
