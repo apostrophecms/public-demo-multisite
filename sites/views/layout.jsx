@@ -37,6 +37,33 @@ function logoUrls(data, apos) {
   };
 }
 
+// The site logo from global settings, used in the header and the footer.
+// `fallback` renders when no logo is set. `data-site-logo` and the two URL
+// attributes let modules/asset/ui/src/_dark-light-switch.js swap in the dark
+// logo.
+function SiteLogo({
+  data, apos, id, fallback
+}) {
+  const {
+    logoAttachment, logoAttachmentDark, logoUrl, logoUrlDark
+  } = logoUrls(data, apos);
+  if (!logoAttachment) {
+    return fallback;
+  }
+  return (
+    <img
+      id={id}
+      src={logoUrl}
+      alt={data.global && data.global.siteTitle}
+      width={apos.attachment.getWidth(logoAttachment) || '100'}
+      height={apos.attachment.getHeight(logoAttachment) || '36'}
+      data-site-logo
+      data-dark-url={logoAttachmentDark ? logoUrlDark : undefined}
+      data-light-url={logoUrl}
+    />
+  );
+}
+
 function NavLinks({ data }) {
   const homeSlug = data.home && data.home.slug;
   const pageSlug = data.page && data.page.slug;
@@ -138,33 +165,72 @@ function ExtraHead({ apos }) {
   );
 }
 
-function Header({ data, apos, __t }) {
-  const {
-    logoAttachment, logoAttachmentDark, logoUrl, logoUrlDark
-  } = logoUrls(data, apos);
+// `button` and `notice` are the `headerButton` and `siteNotice` global
+// fields. Both use the lib/link.js fields, so apos.helper.linkPath() resolves
+// them like any other link. Each renders only once it has the text and a
+// destination it needs.
+function HeaderButton({
+  button, apos, Template
+}) {
+  const path = button && apos.helper.linkPath(button);
+  if (!button || !button.linkText || !path) {
+    return null;
+  }
   return (
-    <header className="header">
+    <Template
+      templateName="link.jsx"
+      label={button.linkText}
+      path={path}
+      target={button.linkTarget}
+      linkClass="button button--primary nav-bar__button"
+    />
+  );
+}
+
+function SiteNotice({
+  notice, apos, Template
+}) {
+  if (!notice || !notice.text) {
+    return null;
+  }
+  const path = apos.helper.linkPath(notice);
+  return (
+    <div className="site-notice">
+      <p>
+        {notice.text}
+        {path && notice.linkText && (
+          <>
+            {' '}
+            <Template
+              templateName="link.jsx"
+              label={notice.linkText}
+              path={path}
+              target={notice.linkTarget}
+              linkClass="site-notice__link"
+            />
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
+function Header({
+  data, apos, Template, __t
+}) {
+  return (
+    <header className={(data.global && data.global.headerFullWidth) ? 'header header--full' : 'header'}>
       <div className="nav-bar">
         <h2>
           {/* Locale-aware: a hardcoded "/" sends visitors from /fr or /de to
               the English home page. data.home._url carries the locale prefix. */}
           <a href={(data.home && data.home._url) || '/'}>
-            {logoAttachment
-              ? (
-                <img
-                  id="nav-logo"
-                  src={logoUrl}
-                  alt={data.global && data.global.siteTitle}
-                  width={apos.attachment.getWidth(logoAttachment) || '100'}
-                  height={apos.attachment.getHeight(logoAttachment) || '36'}
-                  data-dark-url={logoAttachmentDark ? logoUrlDark : undefined}
-                  data-light-url={logoUrl}
-                />
-              )
-              : (
-                data.global && data.global.siteTitle
-              )
-            }
+            <SiteLogo
+              data={data}
+              apos={apos}
+              id="nav-logo"
+              fallback={data.global && data.global.siteTitle}
+            />
           </a>
         </h2>
         <nav className="nav" role="navigation">
@@ -172,6 +238,11 @@ function Header({ data, apos, __t }) {
         </nav>
         <div className="nav-bar__end">
           {locales(data, apos)}
+          <HeaderButton
+            button={data.global && data.global.headerButton}
+            apos={apos}
+            Template={Template}
+          />
         </div>
         <button className="nav__mobile-button" data-mobile-trigger aria-controls="mobile-nav">
           <svg
@@ -197,7 +268,9 @@ function Header({ data, apos, __t }) {
   );
 }
 
-function MobileNav({ data, apos, __t }) {
+function MobileNav({
+  data, apos, Template, __t
+}) {
   return (
     <div className="mobile-nav" data-mobile-nav="hidden" aria-hidden="true">
       <button className="mobile-nav__close-trigger" data-mobile-close-trigger>
@@ -224,51 +297,133 @@ function MobileNav({ data, apos, __t }) {
       <div className="mobile-nav__locales">
         {locales(data, apos)}
       </div>
+      <div className="mobile-nav__button">
+        <HeaderButton
+          button={data.global && data.global.headerButton}
+          apos={apos}
+          Template={Template}
+        />
+      </div>
     </div>
   );
 }
 
-function Footer({ data, __t }) {
+// One editor-defined footer column: a heading and its links.
+function FooterColumn({
+  column, apos, Template
+}) {
+  const links = (column.links || [])
+    .map((link) => ({
+      link,
+      path: apos.helper.linkPath(link)
+    }))
+    .filter(({ link, path }) => link.linkText && path);
   return (
-    <footer className="footer">
+    <div className="footer__column">
+      <h4>{column.heading}</h4>
+      {links.length > 0 && (
+        <ul>
+          {links.map(({ link, path }) => (
+            <li>
+              <Template
+                templateName="link.jsx"
+                label={link.linkText}
+                path={path}
+                target={link.linkTarget}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Footer({
+  data, apos, Template, __t
+}) {
+  const global = data.global || {};
+  const home = (data.home && data.home._url) || '/';
+  const columns = global.footerColumns || [];
+  // The built-in footer is an ApostropheCMS footer as a whole, so it keeps
+  // the ApostropheCMS wordmark and its centered layout.
+  if (!columns.length) {
+    return (
+      <footer className="footer">
+        <div className="footer__section footer__top">
+          <div className="footer__column footer__column--logo">
+            <a href={home} className="footer__logo">
+              <Logo />
+            </a>
+          </div>
+          <DefaultFooterColumns __t={__t} />
+        </div>
+      </footer>
+    );
+  }
+  // Once an editor adds columns of their own, the footer becomes the site's:
+  // its logo and tagline, the columns, and a copyright line. It leaves out
+  // ApostropheCMS links, since the site notice can say it's a demo. With no
+  // site logo it shows the site title rather than the ApostropheCMS wordmark.
+  const copyright = global.footerCopyright ||
+    `© ${new Date().getFullYear()} ${global.siteTitle || ''}`.trim();
+  return (
+    <footer className="footer footer--site">
       <div className="footer__section footer__top">
-        <div className="footer__column footer__column--logo">
-          <a href={(data.home && data.home._url) || '/'} className="footer__logo">
-            <Logo />
+        <div className="footer__column footer__column--brand">
+          <a href={home} className="footer__logo">
+            <SiteLogo data={data} apos={apos} fallback={global.siteTitle} />
           </a>
+          {global.footerTagline && (
+            <p className="footer__tagline">{global.footerTagline}</p>
+          )}
         </div>
-        <div className="footer__column">
-          <h4>{__t('project:footerExplore')}</h4>
-          <ul>
-            <li><a href="http://apostrophecms.com/?utm_source=demo" target="_blank" rel="noopener noreferrer">ApostropheCMS.com</a></li>
-            <li><a href="https://docs.apostrophecms.org/?utm_source=demo" target="_blank" rel="noopener noreferrer">ApostropheCMS Docs</a></li>
-            <li><a href="https://docs.apostrophecms.org/guide/development-setup.html?utm_source=demo" target="_blank" rel="noopener noreferrer">Getting Started</a></li>
-            <li><a href="https://apostrophecms.com/assembly?utm_source=demo" target="_blank" rel="noopener noreferrer">ApostropheCMS Multisite</a></li>
-            <li><a href="https://meetings.hubspot.com/tom-boutell/demo-meeting?utm_source=demo" target="_blank" rel="noopener noreferrer">Book a Call</a></li>
-          </ul>
-        </div>
-        <div className="footer__column">
-          <h4>{__t('project:footerProduct')}</h4>
-          <ul>
-            <li><a href="https://apostrophecms.com/extensions?license=pro&utm_source=demo" target="_blank" rel="noopener noreferrer">Pro Feature</a></li>
-            <li><a href="https://apostrophecms.com/hosting?utm_source=demo" target="_blank" rel="noopener noreferrer">Hosting</a></li>
-            <li><a href="https://apostrophecms.com/blog?category=product-updates&utm_source=demo" target="_blank" rel="noopener noreferrer">Changelog</a></li>
-            <li><a href="https://apostrophecms.com/accessibility?utm_source=demo" target="_blank" rel="noopener noreferrer">Accessibility</a></li>
-            <li><a href="https://apostrophecms.com/security?utm_source=demo" target="_blank" rel="noopener noreferrer">Security</a></li>
-          </ul>
-        </div>
-        <div className="footer__column">
-          <h4>{__t('project:footerSocialMedia')}</h4>
-          <ul>
-            <li><a href="https://bsky.app/profile/apostrophecms.com" target="_blank" rel="noopener noreferrer">Bluesky</a></li>
-            <li><a href="https://x.com/apostrophecms" target="_blank" rel="noopener noreferrer">X / Twitter</a></li>
-            <li><a href="https://discord.com/invite/HwntQpADJr" target="_blank" rel="noopener noreferrer">Join the Discord</a></li>
-            <li><a href="https://youtube.com/c/apostrophecms" target="_blank" rel="noopener noreferrer">YouTube</a></li>
-            <li><a href="https://www.linkedin.com/company/apostrophecms/" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
-          </ul>
-        </div>
+        {columns.map((column) => (
+          <FooterColumn column={column} apos={apos} Template={Template} />
+        ))}
+      </div>
+      <div className="footer__section footer__bottom">
+        <span>{copyright}</span>
       </div>
     </footer>
+  );
+}
+
+// The footer every site gets until an editor adds columns in Global Settings.
+function DefaultFooterColumns({ __t }) {
+  return (
+    <>
+      <div className="footer__column">
+        <h4>{__t('project:footerExplore')}</h4>
+        <ul>
+          <li><a href="http://apostrophecms.com/?utm_source=demo" target="_blank" rel="noopener noreferrer">ApostropheCMS.com</a></li>
+          <li><a href="https://docs.apostrophecms.org/?utm_source=demo" target="_blank" rel="noopener noreferrer">ApostropheCMS Docs</a></li>
+          <li><a href="https://docs.apostrophecms.org/guide/development-setup.html?utm_source=demo" target="_blank" rel="noopener noreferrer">Getting Started</a></li>
+          <li><a href="https://apostrophecms.com/assembly?utm_source=demo" target="_blank" rel="noopener noreferrer">ApostropheCMS Multisite</a></li>
+          <li><a href="https://meetings.hubspot.com/tom-boutell/demo-meeting?utm_source=demo" target="_blank" rel="noopener noreferrer">Book a Call</a></li>
+        </ul>
+      </div>
+      <div className="footer__column">
+        <h4>{__t('project:footerProduct')}</h4>
+        <ul>
+          <li><a href="https://apostrophecms.com/extensions?license=pro&utm_source=demo" target="_blank" rel="noopener noreferrer">Pro Feature</a></li>
+          <li><a href="https://apostrophecms.com/hosting?utm_source=demo" target="_blank" rel="noopener noreferrer">Hosting</a></li>
+          <li><a href="https://apostrophecms.com/blog?category=product-updates&utm_source=demo" target="_blank" rel="noopener noreferrer">Changelog</a></li>
+          <li><a href="https://apostrophecms.com/accessibility?utm_source=demo" target="_blank" rel="noopener noreferrer">Accessibility</a></li>
+          <li><a href="https://apostrophecms.com/security?utm_source=demo" target="_blank" rel="noopener noreferrer">Security</a></li>
+        </ul>
+      </div>
+      <div className="footer__column">
+        <h4>{__t('project:footerSocialMedia')}</h4>
+        <ul>
+          <li><a href="https://bsky.app/profile/apostrophecms.com" target="_blank" rel="noopener noreferrer">Bluesky</a></li>
+          <li><a href="https://x.com/apostrophecms" target="_blank" rel="noopener noreferrer">X / Twitter</a></li>
+          <li><a href="https://discord.com/invite/HwntQpADJr" target="_blank" rel="noopener noreferrer">Join the Discord</a></li>
+          <li><a href="https://youtube.com/c/apostrophecms" target="_blank" rel="noopener noreferrer">YouTube</a></li>
+          <li><a href="https://www.linkedin.com/company/apostrophecms/" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+        </ul>
+      </div>
+    </>
   );
 }
 
@@ -320,7 +475,9 @@ function ModeSwitch({ __t }) {
   );
 }
 
-export default function (data, { Extend, apos, __t }) {
+export default function (data, {
+  Extend, Template, apos, __t
+}) {
   // `data.title` is how a page template overrides the document title — the
   // JSX equivalent of Nunjucks `{% block title %}`.
   const title = data.title || defaultTitle(data);
@@ -337,8 +494,13 @@ export default function (data, { Extend, apos, __t }) {
       extraHead={<ExtraHead apos={apos} />}
       main={
         <>
-          <Header data={data} apos={apos} __t={__t} />
-          <MobileNav data={data} apos={apos} __t={__t} />
+          <SiteNotice
+            notice={data.global && data.global.siteNotice}
+            apos={apos}
+            Template={Template}
+          />
+          <Header data={data} apos={apos} Template={Template} __t={__t} />
+          <MobileNav data={data} apos={apos} Template={Template} __t={__t} />
           {data.breadcrumbs !== undefined ? data.breadcrumbs : <Breadcrumbs data={data} />}
           {data.pageTitle !== undefined ? data.pageTitle : <PageTitle data={data} />}
           <div className="layout">
@@ -346,7 +508,7 @@ export default function (data, { Extend, apos, __t }) {
               {data.main}
             </main>
           </div>
-          <Footer data={data} __t={__t} />
+          <Footer data={data} apos={apos} Template={Template} __t={__t} />
         </>
       }
       extraBody={<ModeSwitch __t={__t} />}

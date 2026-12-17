@@ -91,7 +91,9 @@ const fullConfig = Object.assign({
   '@apostrophecms/layout': {},
   article: {},
   card: {},
-  'price-card': {}
+  'price-card': {},
+  'logo-row': {},
+  testimonial: {}
 }, basicConfig);
 
 const fullConfigExpandedGroups = {
@@ -118,7 +120,9 @@ const fullConfigExpandedGroups = {
       'github-prs': {},
       '@apostrophecms/rich-text': defaultRtConfig,
       article: {},
-      'price-card': {}
+      'price-card': {},
+      'logo-row': {},
+      testimonial: {}
     },
     columns: 3
   }
