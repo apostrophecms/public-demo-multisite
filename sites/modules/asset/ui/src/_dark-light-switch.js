@@ -37,11 +37,13 @@ export default () => {
     return localStorage.getItem(APOS_LIGHT_DARK_KEY) || 'light';
   }
 
+  // The header and footer logos carry the data attributes, rendered by
+  // SiteLogo in views/layout.jsx.
   function updateNavLogo(isDark) {
-    const logo = document.getElementById('nav-logo');
-    if (!logo) {
-      return;
-    }
+    document.querySelectorAll('[data-site-logo]').forEach((logo) => updateLogo(logo, isDark));
+  }
+
+  function updateLogo(logo, isDark) {
     if (isDark && logo.hasAttribute('data-dark-url')) {
       const safeUrl = getSafeLogoUrl(logo, 'data-dark-url');
       if (safeUrl) {

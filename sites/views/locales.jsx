@@ -1,6 +1,9 @@
 // Locale switcher used by the global layout in both desktop and mobile nav.
 // `localizations` is an array provided by Apostrophe i18n; each entry carries a
 // `flag` country code assigned in modules/@apostrophecms/i18n/index.js.
+// `flags` comes from the `localeFlags` global setting. When it is false the
+// toggle shows a globe icon and the list shows language names only, since a
+// flag names a country rather than a language.
 //
 // Called directly rather than through <Template>, so it receives `apos` as a
 // second argument — an imported function gets no helper object of its own.
@@ -47,8 +50,32 @@ const Check = () => (
   </svg>
 );
 
+const Globe = () => (
+  <svg
+    className="locales__toggler__globe"
+    xmlns="http://www.w3.org/2000/svg"
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+    <path d="M2 12h20" />
+  </svg>
+);
+
 export default function (data, apos) {
   const localizations = data.localizations || [];
+  // `localeFlags` defaults to true in modules/@apostrophecms/global/index.js.
+  // A global document saved before the field existed has no value at all,
+  // which also means flags.
+  const flags = !data.global || data.global.localeFlags !== false;
   const current = localizations.find((l) => l.current);
   return (
     <div className="locales" data-locales>
@@ -61,10 +88,14 @@ export default function (data, apos) {
       >
         {current && (
           <span className="locales__toggler__text">
-            <span
-              className="locales__toggler__flag"
-              style={`background-image: url(${flagUrl(apos, current.flag)})`}
-            />
+            {flags
+              ? (
+                <span
+                  className="locales__toggler__flag"
+                  style={`background-image: url(${flagUrl(apos, current.flag)})`}
+                />
+              )
+              : <Globe />}
             <span className="locales__toggler__active-label">
               {current.label}
             </span>
@@ -78,12 +109,20 @@ export default function (data, apos) {
             className={`locales__item ${localization.current ? 'current' : ''}`}
           >
             <a href={localization._url}>
-              <span
-                className="locales__toggler__flag"
-                style={`background-image: url(${flagUrl(apos, localization.flag)})`}
-              >
-                {localization.current && <Check />}
-              </span>
+              {flags
+                ? (
+                  <span
+                    className="locales__toggler__flag"
+                    style={`background-image: url(${flagUrl(apos, localization.flag)})`}
+                  >
+                    {localization.current && <Check />}
+                  </span>
+                )
+                : (
+                  <span className="locales__toggler__check-slot">
+                    {localization.current && <Check />}
+                  </span>
+                )}
               {localization.label}
             </a>
           </li>
